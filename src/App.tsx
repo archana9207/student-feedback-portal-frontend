@@ -1,42 +1,63 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from 'sonner';
-import { Navbar } from './components/Navbar';
-import { useAuth } from './hooks/useAuth';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import CreateFeedback from './pages/CreateFeedback';
-import EditFeedback from './pages/EditFeedback';
-import Profile from './pages/Profile';
-
-const queryClient = new QueryClient();
+import { AuthProvider, useAuth } from './context/AuthContext';
+import LoginPage from './pages/Login';
+import RegisterPage from './pages/Register';
+import DashboardPage from './pages/Dashboard';
+import FeedbackFormPage from './components/forms/FeedbackForm';
+import FeedbackDetailPage from './pages/FeedbackDetailPage';
+import Layout from './components/layout';
+import { Feedback } from './types';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  if (loading) return <div className="p-8 text-center">Loading...</div>;
-  return user ? children : <Navigate to="/login" />;
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
-function App() {
+function PublicRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return null;
+  return isAuthenticated ? <Navigate to="/dashboard" replace /> : <>{children}</>;
+}
+
+export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <AuthProvider>
       <BrowserRouter>
-        <Navbar />
-        <main className="min-h-screen pt-4 pb-12">
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-            <Route path="/create" element={<ProtectedRoute><CreateFeedback /></ProtectedRoute>} />
-            <Route path="/edit/:id" element={<ProtectedRoute><EditFeedback /></ProtectedRoute>} />
-            <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-          </Routes>
-        </main>
-        <Toaster />
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
+          <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
+          <Route path="/dashboard" element={
+            <ProtectedRoute>
+              <Layout><DashboardPage /></Layout>
+            </ProtectedRoute>
+          } />
+          <Route path="/feedback/new" element={
+            <ProtectedRoute>
+              <Layout><FeedbackFormPage onSubmit={function (data: Partial<Feedback>): void {
+                throw new Error('Function not implemented.');
+              } } /></Layout>
+            </ProtectedRoute>
+          } />
+          <Route path="/feedback/:id" element={
+            <ProtectedRoute>
+              <Layout><FeedbackDetailPage /></Layout>
+            </ProtectedRoute>
+          } />
+          <Route path="/feedback/:id/edit" element={
+            <ProtectedRoute>
+              <Layout><FeedbackFormPage onSubmit={function (data: Partial<Feedback>): void {
+                throw new Error('Function not implemented.');
+              } } /></Layout>
+            </ProtectedRoute>
+          } />
+        </Routes>
       </BrowserRouter>
-    </QueryClientProvider>
+    </AuthProvider>
   );
 }
-
-export default App;

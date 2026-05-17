@@ -1,126 +1,139 @@
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Link, useNavigate } from 'react-router-dom';
-import { register as apiRegister } from '../api/auth';
-import { useAuth } from '../context/AuthContext';
-import { toast } from 'sonner';
-import { UserPlus, GraduationCap, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { GraduationCap, Eye, EyeOff, Loader2 } from 'lucide-react';
 
-const schema = z.object({
-  username: z.string().min(3, 'Username must be at least 3 characters'),
-  email: z.string().email('Enter a valid email'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  password2: z.string().min(1, 'Please confirm your password'),
-}).refine((d) => d.password === d.password2, {
-  message: "Passwords don't match",
-  path: ['password2'],
-});
-
-type FormData = z.infer<typeof schema>;
-
-export default function Register() {
-  const navigate = useNavigate();
-  const { setUser } = useAuth();
+export default function RegisterPage() {
+  const { register } = useAuth();
+  const [form, setForm] = useState({ username: '', email: '', password: '', password2: '' });
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | Record<string, string[]>>('');
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
-    resolver: zodResolver(schema),
-  });
-
-  const onSubmit = async (data: FormData) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (form.password !== form.password2) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setIsLoading(true);
     try {
-      const user = await apiRegister(data);
-      setUser(user);
-      toast.success('Account created! Welcome aboard.');
-      navigate('/');
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: Record<string, string[]> } };
-      const msg =
-        e.response?.data?.username?.[0] ||
-        e.response?.data?.email?.[0] ||
-        'Registration failed. Please try again.';
-      toast.error(msg);
+      await register(form.username, form.email, form.password, form.password2);
+    } catch (err: any) {
+      const data = err?.response?.data;
+      if (data && typeof data === 'object') {
+        setError(data);
+      } else {
+        setError('Registration failed. Please try again.');
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-screen auth-bg flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-grid-pattern bg-grid opacity-30 pointer-events-none" />
+  const renderErrors = () => {
+    if (!error) return null;
+    if (typeof error === 'string') return <p>{error}</p>;
+    return Object.entries(error).map(([k, v]) => (
+      <p key={k}><strong className="capitalize">{k}:</strong> {Array.isArray(v) ? v.join(', ') : v}</p>
+    ));
+  };
 
-      <div className="w-full max-w-md animate-fade-up">
-        {/* Logo */}
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4">
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="absolute top-1/4 right-1/3 w-96 h-96 bg-amber-500/5 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/3 left-1/4 w-64 h-64 bg-slate-800/30 rounded-full blur-3xl" />
+      </div>
+
+      <div className="w-full max-w-md animate-slide-up">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-ocean-500/20 border border-ocean-500/30 mb-4 animate-pulse-glow">
-            <GraduationCap className="w-7 h-7 text-ocean-400" />
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-amber-500 rounded-2xl mb-4 shadow-lg shadow-amber-500/20">
+            <GraduationCap className="w-9 h-9 text-slate-950" />
           </div>
-          <h1 className="font-display text-3xl font-bold text-slate-100">
-            Edu<span className="text-ocean-400">Feed</span>
-          </h1>
-          <p className="text-slate-400 mt-1 text-sm">Student Feedback Portal</p>
+          <h1 className="font-display text-3xl font-bold text-slate-100">Create account</h1>
+          <p className="text-slate-400 mt-2">Join the student feedback portal</p>
         </div>
 
-        {/* Card */}
         <div className="glass-card p-8">
-          <h2 className="text-xl font-semibold text-slate-100 mb-6">Create your account</h2>
+          {error && (
+            <div className="mb-5 p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm space-y-1">
+              {renderErrors()}
+            </div>
+          )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label className="label">Username</label>
-              <input {...register('username')} className="input-field" placeholder="Choose a username" />
-              {errors.username && <p className="text-red-400 text-xs mt-1.5">{errors.username.message}</p>}
+              <input
+                type="text"
+                value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value })}
+                className="input-field"
+                placeholder="Choose a username"
+                required
+              />
             </div>
 
             <div>
-              <label className="label">Email Address</label>
-              <input {...register('email')} type="email" className="input-field" placeholder="you@university.edu" />
-              {errors.email && <p className="text-red-400 text-xs mt-1.5">{errors.email.message}</p>}
+              <label className="label">Email</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="input-field"
+                placeholder="your@email.com"
+                required
+              />
             </div>
 
             <div>
               <label className="label">Password</label>
               <div className="relative">
                 <input
-                  {...register('password')}
                   type={showPassword ? 'text' : 'password'}
-                  className="input-field pr-10"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  className="input-field pr-12"
                   placeholder="Create a password"
+                  required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {errors.password && <p className="text-red-400 text-xs mt-1.5">{errors.password.message}</p>}
             </div>
 
             <div>
               <label className="label">Confirm Password</label>
               <input
-                {...register('password2')}
                 type="password"
+                value={form.password2}
+                onChange={(e) => setForm({ ...form, password2: e.target.value })}
                 className="input-field"
-                placeholder="Repeat your password"
+                placeholder="Confirm your password"
+                required
               />
-              {errors.password2 && <p className="text-red-400 text-xs mt-1.5">{errors.password2.message}</p>}
             </div>
 
-            <button type="submit" disabled={isSubmitting} className="btn-primary w-full flex items-center justify-center gap-2 mt-2">
-              {isSubmitting ? (
-                <><Loader2 className="w-4 h-4 animate-spin" /> Creating account...</>
-              ) : (
-                <><UserPlus className="w-4 h-4" /> Create Account</>
-              )}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="btn-primary w-full flex items-center justify-center gap-2"
+            >
+              {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+              {isLoading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-slate-500">
+          <p className="text-center text-sm text-slate-400 mt-6">
             Already have an account?{' '}
-            <Link to="/login" className="text-ocean-400 hover:text-ocean-300 font-medium transition-colors">
+            <Link to="/login" className="text-amber-400 hover:text-amber-300 font-medium transition-colors">
               Sign in
             </Link>
           </p>
