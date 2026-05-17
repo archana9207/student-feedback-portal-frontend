@@ -3,10 +3,11 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/Login';
 import RegisterPage from './pages/Register';
 import DashboardPage from './pages/Dashboard';
-import FeedbackFormPage from './components/forms/FeedbackForm';
+import CreateFeedbackPage from './pages/CreateFeedback';
+import EditFeedbackPage from './pages/EditFeedback';
 import FeedbackDetailPage from './pages/FeedbackDetailPage';
+import ProfilePage from './pages/Profile';
 import Layout from './components/layout';
-import { Feedback } from './types';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -30,30 +31,37 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
           <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
+
           <Route path="/dashboard" element={
             <ProtectedRoute>
               <Layout><DashboardPage /></Layout>
             </ProtectedRoute>
           } />
-          <Route path="/feedback/new" element={
+
+          <Route path="/profile" element={
             <ProtectedRoute>
-              <Layout><FeedbackFormPage onSubmit={function (data: Partial<Feedback>): void {
-                throw new Error('Function not implemented.');
-              } } /></Layout>
+              <Layout><ProfilePage /></Layout>
             </ProtectedRoute>
           } />
+
+          <Route path="/feedback/new" element={
+            <ProtectedRoute>
+              <Layout><CreateFeedbackPage /></Layout>
+            </ProtectedRoute>
+          } />
+
           <Route path="/feedback/:id" element={
             <ProtectedRoute>
               <Layout><FeedbackDetailPage /></Layout>
             </ProtectedRoute>
           } />
+
           <Route path="/feedback/:id/edit" element={
             <ProtectedRoute>
-              <Layout><FeedbackFormPage onSubmit={function (data: Partial<Feedback>): void {
-                throw new Error('Function not implemented.');
-              } } /></Layout>
+              <Layout><EditFeedbackPage /></Layout>
             </ProtectedRoute>
           } />
         </Routes>

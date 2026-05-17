@@ -1,15 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, AuthTokens } from '../types';
-import { authApi } from '@/services/auth.service';
+import { authApi } from '../services/auth.service';
+import { setTokens as persistTokens, removeTokens } from '../utils/token';
 
 interface AuthContextType {
   user: User | null;
   tokens: AuthTokens | null;
   isLoading: boolean;
+  isAuthenticated: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string, password2: string) => Promise<void>;
   logout: () => void;
-  isAuthenticated: boolean;
+  setUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -19,26 +21,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [tokens, setTokens] = useState<AuthTokens | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Rehydrate from localStorage on mount
   useEffect(() => {
-    const storedTokens = localStorage.getItem('tokens');
-    const storedUser = localStorage.getItem('user');
-    if (storedTokens && storedUser) {
-      try {
-        setTokens(JSON.parse(storedTokens));
-        setUser(JSON.parse(storedUser));
-      } catch {
-        localStorage.removeItem('tokens');
-        localStorage.removeItem('user');
+    try {
+      const rawTokens = localStorage.getItem('tokens');
+      const rawUser = localStorage.getItem('user');
+      if (rawTokens && rawUser) {
+        setTokens(JSON.parse(rawTokens));
+        setUser(JSON.parse(rawUser));
       }
+    } catch {
+      localStorage.removeItem('tokens');
+      localStorage.removeItem('user');
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, []);
 
   const login = async (username: string, password: string) => {
     const data = await authApi.login(username, password);
+    // Backend returns: { user, tokens: { access, refresh } }
     setTokens(data.tokens);
     setUser(data.user);
-    localStorage.setItem('tokens', JSON.stringify(data.tokens));
+    persistTokens(data.tokens.access, data.tokens.refresh);
     localStorage.setItem('user', JSON.stringify(data.user));
   };
 
@@ -46,22 +51,34 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const data = await authApi.register(username, email, password, password2);
     setTokens(data.tokens);
     setUser(data.user);
-    localStorage.setItem('tokens', JSON.stringify(data.tokens));
+    persistTokens(data.tokens.access, data.tokens.refresh);
     localStorage.setItem('user', JSON.stringify(data.user));
   };
 
   const logout = () => {
     setUser(null);
     setTokens(null);
-    localStorage.removeItem('tokens');
-    localStorage.removeItem('user');
+    removeTokens();
+  };
+
+  const updateUser = (updatedUser: User) => {
+    setUser(updatedUser);
+    localStorage.setItem('user', JSON.stringify(updatedUser));
   };
 
   return (
-    <AuthContext.Provider value={{
-      user, tokens, isLoading, login, register, logout,
-      isAuthenticated: !!user && !!tokens,
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        tokens,
+        isLoading,
+        isAuthenticated: !!user && !!tokens,
+        login,
+        register,
+        logout,
+        setUser: updateUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

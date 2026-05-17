@@ -1,33 +1,41 @@
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getFeedback, updateFeedback } from '@/services/feedback.service';
+import { getFeedback, updateFeedback } from '../services/feedback.service';
 import FeedbackForm from '../components/forms/FeedbackForm';
-import { toast } from '@/utils/toast';
+import { toast } from '../utils/toast';
 import { ArrowLeft, PencilLine, Loader2 } from 'lucide-react';
 import type { Feedback } from '../types';
 
-export default function EditFeedback() {
+export default function EditFeedbackPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const feedbackId = Number(id);
 
-  const { data: feedback, isLoading, error } = useQuery({
-    queryKey: ['feedback', feedbackId],
-    queryFn: () => getFeedback(feedbackId),
-    enabled: !!feedbackId,
-  });
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
-  const mutation = useMutation({
-    mutationFn: (data: Partial<Feedback>) => updateFeedback(feedbackId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['feedbacks'] });
-      queryClient.invalidateQueries({ queryKey: ['feedback', feedbackId] });
+  useEffect(() => {
+    if (!feedbackId) return;
+    getFeedback(feedbackId)
+      .then(setFeedback)
+      .catch(() => setError('Feedback not found or access denied.'))
+      .finally(() => setIsLoading(false));
+  }, [feedbackId]);
+
+  const handleSubmit = async (data: Partial<Feedback>) => {
+    setIsSubmitting(true);
+    try {
+      await updateFeedback(feedbackId, data);
       toast.success('Feedback updated successfully!');
-      navigate('/');
-    },
-    onError: () => toast.error('Failed to update feedback.'),
-  });
+      navigate('/dashboard');
+    } catch {
+      toast.error('Failed to update feedback.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -39,9 +47,9 @@ export default function EditFeedback() {
 
   if (error || !feedback) {
     return (
-      <div className="page-container text-center">
-        <p className="text-red-400 mb-4">Feedback not found or access denied.</p>
-        <Link to="/" className="btn-secondary inline-flex items-center gap-2">
+      <div className="max-w-2xl mx-auto text-center py-20">
+        <p className="text-red-400 mb-4">{error || 'Feedback not found.'}</p>
+        <Link to="/dashboard" className="btn-secondary inline-flex items-center gap-2">
           <ArrowLeft className="w-4 h-4" /> Go back
         </Link>
       </div>
@@ -49,9 +57,9 @@ export default function EditFeedback() {
   }
 
   return (
-    <div className="page-container max-w-2xl">
+    <div className="max-w-2xl mx-auto">
       <Link
-        to="/"
+        to="/dashboard"
         className="inline-flex items-center gap-2 text-slate-400 hover:text-amber-400 transition-colors mb-6 text-sm"
       >
         <ArrowLeft className="w-4 h-4" />
@@ -76,8 +84,8 @@ export default function EditFeedback() {
             message: feedback.message,
             rating: feedback.rating,
           }}
-          onSubmit={(data: Partial<Feedback>) => mutation.mutate(data)}
-          isSubmitting={mutation.isPending}
+          onSubmit={handleSubmit}
+          isSubmitting={isSubmitting}
           submitLabel="Save Changes"
         />
       </div>

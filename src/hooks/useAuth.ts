@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getProfile } from '../api/auth';
+import { authApi } from '../services/auth.service';
 import type { User } from '../types';
 import { getAccessToken, removeTokens } from '../utils/token';
 
@@ -13,7 +13,7 @@ export const useAuth = () => {
       setLoading(false);
       return;
     }
-    getProfile()
+    authApi.getProfile()
       .then(setUser)
       .catch(() => removeTokens())
       .finally(() => setLoading(false));

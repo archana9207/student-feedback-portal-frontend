@@ -1,12 +1,33 @@
-const ACCESS_KEY = 'access_token';
-const REFRESH_KEY = 'refresh_token';
+// Single source of truth for token storage keys.
+// All services and interceptors must use these helpers.
 
-export const getAccessToken = () => localStorage.getItem(ACCESS_KEY);
-export const setTokens = (access: string, refresh: string) => {
-  localStorage.setItem(ACCESS_KEY, access);
-  localStorage.setItem(REFRESH_KEY, refresh);
+const TOKENS_KEY = 'tokens'; // stored as JSON: { access, refresh }
+
+export const getAccessToken = (): string | null => {
+  try {
+    const raw = localStorage.getItem(TOKENS_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw).access ?? null;
+  } catch {
+    return null;
+  }
 };
-export const removeTokens = () => {
-  localStorage.removeItem(ACCESS_KEY);
-  localStorage.removeItem(REFRESH_KEY);
+
+export const getRefreshToken = (): string | null => {
+  try {
+    const raw = localStorage.getItem(TOKENS_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw).refresh ?? null;
+  } catch {
+    return null;
+  }
+};
+
+export const setTokens = (access: string, refresh: string): void => {
+  localStorage.setItem(TOKENS_KEY, JSON.stringify({ access, refresh }));
+};
+
+export const removeTokens = (): void => {
+  localStorage.removeItem(TOKENS_KEY);
+  localStorage.removeItem('user');
 };

@@ -11,6 +11,7 @@ export interface AuthTokens {
   refresh: string;
 }
 
+// Must match backend CATEGORY_CHOICES exactly
 export type FeedbackCategory =
   | 'academic'
   | 'facilities'
@@ -18,6 +19,7 @@ export type FeedbackCategory =
   | 'extracurricular'
   | 'other';
 
+// Must match backend STATUS_CHOICES exactly (lowercase)
 export type FeedbackStatus = 'pending' | 'reviewed' | 'resolved';
 
 export interface Feedback {
@@ -29,7 +31,7 @@ export interface Feedback {
   status: FeedbackStatus;
   created_at: string;
   updated_at: string;
-  user?: number;
+  user?: number | string;
 }
 
 export interface FeedbackFormData {
